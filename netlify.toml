@@ -1,17 +1,21 @@
 # Configuration Netlify
-# - Aucun build : le site statique est servi tel quel depuis /public
+# - Front : Vite + React, construit dans /dist (`npm run build`)
 # - Les fonctions (API) sont dans /netlify/functions, le code partagé dans /netlify/lib
+#   (les routes /api/* et la tâche planifiée sont déclarées dans les fonctions elles-mêmes)
 
 [build]
-  publish = "public"
-  command = ""
+  publish = "dist"
+  command = "npm run build"
 
 [functions]
   directory = "netlify/functions"
   node_bundler = "esbuild"
 
+# En local : `netlify dev` lance Vite et sert le tout (front + API) sur http://localhost:8888
 [dev]
-  publish = "public"
+  framework = "#custom"
+  command = "npx vite --port 5173 --strictPort"
+  targetPort = 5173
   port = 8888
 
 # En-têtes de sécurité pour toutes les pages
@@ -30,16 +34,12 @@
   [headers.values]
     X-Robots-Tag = "noindex, nofollow"
 
-# Fichiers statiques : cache court mais revalidé (pas de hash dans les noms)
+# Fichiers générés par Vite : le hash dans le nom change à chaque modification,
+# on peut donc les garder en cache très longtemps.
 [[headers]]
-  for = "/css/*"
+  for = "/assets/*"
   [headers.values]
-    Cache-Control = "public, max-age=3600, must-revalidate"
-
-[[headers]]
-  for = "/js/*"
-  [headers.values]
-    Cache-Control = "public, max-age=3600, must-revalidate"
+    Cache-Control = "public, max-age=31536000, immutable"
 
 [[headers]]
   for = "/*.svg"
