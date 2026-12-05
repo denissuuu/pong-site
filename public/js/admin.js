@@ -119,7 +119,6 @@ function rendreReservations() {
   const filtreDate = $('filtre-date').value;
   const filtrePrenom = normaliser($('filtre-prenom').value.trim());
   const avecPassees = $('filtre-passees').checked;
-
   const visibles = reservations.filter((r) =>
     (!filtreDate || r.date === filtreDate) &&
     (!filtrePrenom || normaliser(r.prenom).includes(filtrePrenom)) &&
