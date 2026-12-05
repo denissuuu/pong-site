@@ -32,6 +32,7 @@ Site de réservation de la table de ping-pong de la commune de Saulnières.
 - Réservation de 30 min, 1h ou 1h30, jusqu'à 3 semaines à l'avance.
 - Maximum 1h30 par prénom et par jour. La comparaison ignore les majuscules, les accents et les espaces.
 - Annulation en un clic depuis le navigateur qui a fait la réservation (jeton secret).
+- Annulation depuis **n'importe quel autre appareil**, sans compte : après la réservation, un **lien d'annulation** (à copier ou partager) et un **code court** (ex. `K7FM-3QXA`, à noter) sont affichés. Le lien ouvre directement l'annulation ; le code se saisit via « saisis ton code », sous le planning.
 - Mode sombre automatique, accessible au clavier et aux lecteurs d'écran, animations désactivées si le système le demande.
 
 **Pour la mairie** (`/admin.html`)
@@ -56,13 +57,16 @@ ping-pong/
 ├── .env.example                 # Modèle pour ADMIN_PASSWORD en local
 ├── index.html                   # Planning public (balises meta, polices ; le contenu vient de React)
 ├── admin.html                   # Espace mairie
+├── mentions-legales.html        # Mentions légales, données personnelles, accessibilité
 ├── public/                      # Fichiers copiés tels quels : favicon.svg · apple-touch-icon.png · og-image.png
+│   └── polices/                 # Polices hébergées sur le site (Bricolage Grotesque, Inter) : rien n'est demandé à Google
 ├── scripts/
 │   └── prerendu.mjs             # Après le build : écrit le HTML initial des pages (affichage avant le JS)
 ├── src/
 │   ├── main-accueil.jsx         # Point d'entrée du planning
 │   ├── main-admin.jsx           # Point d'entrée de l'espace mairie
-│   ├── pages/                   # Accueil.jsx · Admin.jsx
+│   ├── main-mentions.jsx        # Point d'entrée des mentions légales
+│   ├── pages/                   # Accueil.jsx · Admin.jsx · MentionsLegales.jsx
 │   ├── components/
 │   │   ├── planning/            # EnTete, NavigationSemaine, OngletsJours, Planning, Jour, Creneau,
 │   │   │                        # ModalReservation, ModalAnnulation, Recap, Legende, PiedDePage
@@ -70,7 +74,8 @@ ping-pong/
 │   │   └── communs/             # Icone, Annonces (messages aria-live), fenetre.js (<dialog>)
 │   ├── api/                     # requete.js (client HTTP) · reservations.js · admin.js
 │   ├── utils/                   # dates.js · jetons.js (localStorage) · planning.js (découpage des journées)
-│   └── styles/                  # base.css · planning.css · admin.css
+│   ├── config/                  # mentions.js : mentions légales, RGPD, accessibilité (à compléter)
+│   └── styles/                  # polices.css · base.css · planning.css · admin.css · mentions.css
 ├── netlify/
 │   ├── lib/                     # Code partagé par les fonctions
 │   │   ├── regles.js            # Règles métier (fonctions pures, testées)
@@ -82,7 +87,8 @@ ping-pong/
 │   └── functions/
 │       ├── reservations.mjs     # API publique
 │       ├── admin.mjs            # API mairie
-│       └── nettoyage.mjs        # Fonction planifiée (chaque nuit)
+│       ├── nettoyage.mjs        # Fonction planifiée (chaque nuit) : suppression des données de plus de 7 jours
+│       └── purge-limites.mjs    # Fonction planifiée (toutes les 10 min) : suppression des compteurs anti-abus
 └── tests/                       # Tests (node:test, aucune dépendance)
 ```
 
@@ -187,11 +193,15 @@ npm test
 
 Tant que `ADMIN_PASSWORD` n'est pas définie, la page admin affiche « L'administration n'est pas configurée ».
 
+Ajoute de la même façon une seconde variable, `SEL_IP` : une longue chaîne aléatoire (par exemple le résultat de
+`openssl rand -hex 32`), à ne communiquer à personne. Elle sert à rendre les empreintes d'adresses IP de l'anti-abus
+impossibles à inverser. Sans elle, le sel est dérivé de `ADMIN_PASSWORD` : ça fonctionne, mais une variable dédiée est plus propre.
+
 ### 4. Vérifier
 
 - Ouvre l'adresse donnée par Netlify (`https://xxxx.netlify.app`) et fais une réservation de test, puis annule-la.
 - Ouvre `/admin.html` et connecte-toi.
-- Dans **Logs → Functions**, la fonction `nettoyage` apparaît comme planifiée (`@daily`).
+- Dans **Logs → Functions**, les fonctions `nettoyage` (`@daily`) et `purge-limites` (toutes les 10 minutes) apparaissent comme planifiées.
 - Netlify Blobs est activé automatiquement, il n'y a rien à configurer. Le contenu est visible dans **Blobs**, store `reservations`.
 
 ### 5. (Facultatif) Nom de domaine et aperçu de partage
@@ -229,8 +239,9 @@ Adresse : **`https://<votre-site>/admin.html`**. Elle n'est pas indexée par les
 | Méthode | Route | Description |
 |---|---|---|
 | `GET` | `/api/reservations?semaine=YYYY-MM-DD` | Réservations et blocages de la semaine (lundi → dimanche) contenant la date. Sans paramètre : la semaine en cours. |
-| `POST` | `/api/reservations` | Corps `{ prenom, date, debut: "HH:MM", duree: 30\|60\|90 }`. Renvoie `{ id, jeton, reservation }`. |
-| `DELETE` | `/api/reservations/:id` | En-tête `X-Jeton-Annulation: <jeton>`. |
+| `POST` | `/api/reservations` | Corps `{ prenom, date, debut: "HH:MM", duree: 30\|60\|90 }`. Renvoie `{ id, jeton, code, reservation }`. |
+| `POST` | `/api/reservations/code` | Corps `{ code }`. Renvoie la réservation à venir correspondant au code court (10 essais par minute et par IP). |
+| `DELETE` | `/api/reservations/:id` | En-tête `X-Jeton-Annulation: <jeton>` ou `X-Code-Annulation: <code>`. |
 | `GET` | `/api/admin/reservations` | En-tête `Authorization: Bearer <ADMIN_PASSWORD>`. Tout voir. |
 | `DELETE` | `/api/admin/reservations/:id` | Supprimer une réservation. |
 | `POST` | `/api/admin/blocages` | `{ date, journee: true }` ou `{ date, debut, fin, motif }`. Renvoie le blocage et les réservations en conflit. |
@@ -265,27 +276,34 @@ Le second arrivant reçoit « Ce créneau vient d'être réservé par quelqu'un 
 - Le serveur ne stocke que son **hash SHA-256**. La vérification se fait à temps constant.
 - Le navigateur garde le jeton dans `localStorage` et l'efface quand la réservation est passée ou a disparu.
 - Le hash n'est **jamais** renvoyé par l'API publique.
+- **Lien d'annulation** : `https://<site>/#annuler=<id>.<jeton>`. Le secret est après le `#`, partie de l'adresse que le navigateur n'envoie jamais au serveur (absente des journaux). À l'ouverture, la réservation est enregistrée sur l'appareil, l'adresse est nettoyée et la fenêtre d'annulation s'ouvre.
+- **Code court** : 8 caractères sans caractères ambigus (pas de 0/O ni 1/I/L), soit environ 850 milliards de combinaisons. Seul son hash est stocké. Les essais (recherche et annulation par code) sont limités à 10 par minute et par IP : trouver un code au hasard est hors de portée.
+- En local, `netlify dev` rejoue les réponses 4xx (voir plus bas) : un essai de code erroné compte alors plusieurs fois dans la limite. En production, il compte une fois.
 
 **Anti-abus.**
 - Au plus 10 créations par minute et par IP, et au plus 10 mauvais mots de passe admin par minute et par IP.
-- Les IP sont **hachées** avant stockage, dans le store `limites`, purgé chaque nuit.
+- Les IP ne sont jamais stockées : seule une empreinte HMAC (sel secret `SEL_IP`, renouvelée chaque jour) l'est, dans le store `limites`, et supprimée au bout de 10 minutes au plus tard.
 - Le comptage est volontairement approximatif : il freine les abus, il ne remplace pas un pare-feu.
 
 **Prénoms.**
 - Le serveur retire le HTML et les caractères de contrôle, puis n'accepte que des lettres, espaces, tirets et apostrophes, sur 2 à 20 caractères.
 - À l'affichage, le texte est toujours inséré par React, qui l'échappe automatiquement (aucun `dangerouslySetInnerHTML`).
-- Une politique CSP stricte, définie dans `netlify.toml`, interdit les scripts en ligne et les ressources externes, à l'exception de Google Fonts. Le build Vite n'en a pas besoin ; en développement, le petit script de rechargement à chaud de React est servi comme fichier externe (voir `vite.config.js`), la CSP reste donc la même.
+- Une politique CSP stricte, définie dans `netlify.toml`, interdit les scripts en ligne et toute ressource externe (polices comprises). Le build Vite n'en a pas besoin ; en développement, le petit script de rechargement à chaud de React est servi comme fichier externe (voir `vite.config.js`), la CSP reste donc la même.
 
-**RGPD.** Seul le prénom est collecté, il est supprimé 7 jours après le créneau, et il n'y a ni cookie ni mesure d'audience. Le pied de page l'explique.
+**RGPD.**
+- Seul le prénom est collecté, il est supprimé 7 jours après le créneau, et il n'y a ni cookie ni mesure d'audience.
+- Les polices sont hébergées sur le site : aucune requête n'est faite vers Google ou un autre service tiers.
+- La page `/mentions-legales.html` contient les mentions légales, l'information prévue par l'article 13 du RGPD et la déclaration d'accessibilité, à compléter dans `src/config/mentions.js`. Le pied de page de l'accueil y renvoie et affiche l'état d'accessibilité, comme l'exige la loi.
+- Côté mairie (hors code) : désigner un délégué à la protection des données, inscrire le traitement au registre, vérifier l'encadrement du transfert vers Netlify (États-Unis).
 
 **Performances.** Mesurées avec Lighthouse 12 en local, sur le build de production servi compressé (gzip) :
 
 | Page | Performance | Accessibilité | Bonnes pratiques | SEO |
 |---|---|---|---|---|
-| Planning, mobile | 93 à 99 selon les passages | 100 | 100 | 100 |
+| Planning, mobile | 99 | 100 | 100 | 100 |
 | Planning, ordinateur | 100 | 100 | 100 | 100 |
 
-Sur mobile, le principal frein est la feuille de style Google Fonts (bloquante, environ 800 ms en 4G simulée).
+Les deux polices principales sont préchargées et servies par le site lui-même (plus de feuille de style externe bloquante).
 Le HTML est pré-généré au build : la page s'affiche avant le chargement de React, et le temps de blocage reste à 0 ms.
 
 La page admin obtient 100 / 100 / 100 sur les trois premiers critères. Son score SEO est volontairement bas, car elle est marquée `noindex`.
@@ -298,3 +316,4 @@ La page admin obtient 100 / 100 / 100 sur les trois premiers critères. Son scor
 - **Couleurs et polices** : variables CSS en haut de `src/styles/base.css` (`--table`, `--balle`, `--fond`…), avec la version sombre juste en dessous.
 - **Règles** (horaires, durées, quota, horizon, conservation) : constantes en haut de `netlify/lib/regles.js`. Les constantes équivalentes côté navigateur sont dans `src/utils/dates.js`.
 - **Image de partage** : `public/og-image.png` (1200×630).
+- **Mentions légales, données personnelles et accessibilité** (page `/mentions-legales.html`) : `src/config/mentions.js`. Toutes les valeurs « À COMPLÉTER » doivent être remplies : sinon, le build de production Netlify échoue volontairement.

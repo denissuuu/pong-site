@@ -403,6 +403,17 @@
   text-align: center;
 }
 .note-appareil svg { width: 1.1rem; height: 1.1rem; flex: none; }
+.lien-bouton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  cursor: pointer;
+}
+.lien-bouton:hover { color: var(--encre); }
 
 /* ==========================================================================
    Fenêtre de réservation
@@ -496,6 +507,39 @@
 .confirmation p { color: var(--encre-douce); max-width: 22rem; }
 .confirmation .recap { width: 100%; text-align: left; margin-top: 0.25rem; }
 .confirmation .btn { margin-top: 0.75rem; min-width: 10rem; }
+
+/* Code et lien d'annulation (pour annuler depuis un autre appareil) */
+.code-annulation {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.9rem 1rem 0.75rem;
+  border: 1.5px dashed var(--bordure-forte);
+  border-radius: var(--rayon);
+  background: var(--surface-2);
+}
+.confirmation .code-annulation__libelle { font-size: 0.8rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
+.confirmation .code-annulation__code {
+  max-width: none;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 1.6rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--encre);
+}
+.code-annulation__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; }
+.confirmation .code-annulation .btn { margin-top: 0; min-width: 0; }
+.confirmation .code-annulation__statut { min-height: 1.2em; font-size: 0.8rem; }
+
+/* Saisie du code d'annulation */
+.saisie--code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 1.15rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.saisie--code::placeholder { text-transform: none; letter-spacing: normal; font-family: var(--police-texte); font-size: 1rem; }
 .rebond { width: 7rem; height: 6.5rem; overflow: visible; }
 .rebond__balle { animation: rebond 1.3s cubic-bezier(0.3, 0, 0.6, 1) both; transform-box: fill-box; transform-origin: 50% 100%; }
 .rebond__ombre { animation: rebond-ombre 1.3s cubic-bezier(0.3, 0, 0.6, 1) both; transform-box: fill-box; transform-origin: center; }

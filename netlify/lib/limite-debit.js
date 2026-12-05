@@ -2,11 +2,11 @@
  * Limitation de débit simple, stockée dans Netlify Blobs (store "limites").
  *
  * Une clé par (action, IP hachée, minute) : "creation/ab12…/29123456".
- * - L'IP n'est jamais stockée en clair (hash salé).
+ * - L'IP n'est jamais stockée en clair (HMAC avec sel secret, renouvelé chaque jour).
  * - Le compteur est incrémenté par écriture conditionnelle ; en cas de course
  *   extrême on peut sous-compter d'une ou deux unités. C'est volontairement
  *   approximatif : le but est de freiner les abus, pas d'être un pare-feu.
- * - Les clés anciennes sont supprimées par la fonction planifiée de nettoyage.
+ * - Les clés de plus de 10 minutes sont supprimées toutes les 10 minutes (fonction purge-limites).
  */
 
 import { getStore } from '@netlify/blobs';
