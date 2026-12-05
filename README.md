@@ -2,7 +2,7 @@
 
 Site de réservation de la table de ping-pong de la commune de Saulnières.
 
-- **Rapide et léger** : HTML, CSS et JavaScript sans framework, illustrations en SVG.
+- **Rapide et léger** : React (Vite), CSS sans bibliothèque d'interface, illustrations en SVG, HTML pré-généré au build.
 - **Gratuit à héberger** : Netlify (site statique + Netlify Functions).
 - **Sans base de données** : les réservations sont stockées en JSON dans **Netlify Blobs**.
 - **Sans compte ni code** : on réserve avec son prénom ; l'annulation se fait depuis le même navigateur.
@@ -50,15 +50,27 @@ Site de réservation de la table de ping-pong de la commune de Saulnières.
 
 ```
 ping-pong/
-├── netlify.toml                 # Configuration Netlify (dossier publié, fonctions, en-têtes de sécurité)
-├── package.json                 # Une seule dépendance : @netlify/blobs
+├── netlify.toml                 # Configuration Netlify (build, dossier publié, fonctions, en-têtes de sécurité)
+├── package.json                 # Dépendances : @netlify/blobs, react, react-dom (+ vite en développement)
+├── vite.config.js               # Deux points d'entrée : index.html et admin.html
 ├── .env.example                 # Modèle pour ADMIN_PASSWORD en local
-├── public/                      # Le site (servi tel quel, aucune étape de build)
-│   ├── index.html               # Planning public
-│   ├── admin.html               # Espace mairie
-│   ├── css/  base.css · planning.css · admin.css
-│   ├── js/   dates.js · api.js · dom.js · jetons.js · planning.js · admin.js
-│   ├── favicon.svg · apple-touch-icon.png · og-image.png
+├── index.html                   # Planning public (balises meta, polices ; le contenu vient de React)
+├── admin.html                   # Espace mairie
+├── public/                      # Fichiers copiés tels quels : favicon.svg · apple-touch-icon.png · og-image.png
+├── scripts/
+│   └── prerendu.mjs             # Après le build : écrit le HTML initial des pages (affichage avant le JS)
+├── src/
+│   ├── main-accueil.jsx         # Point d'entrée du planning
+│   ├── main-admin.jsx           # Point d'entrée de l'espace mairie
+│   ├── pages/                   # Accueil.jsx · Admin.jsx
+│   ├── components/
+│   │   ├── planning/            # EnTete, NavigationSemaine, OngletsJours, Planning, Jour, Creneau,
+│   │   │                        # ModalReservation, ModalAnnulation, Recap, Legende, PiedDePage
+│   │   ├── admin/               # FormulaireBlocage, ListeBlocages, ListeReservations, LigneReservation…
+│   │   └── communs/             # Icone, Annonces (messages aria-live), fenetre.js (<dialog>)
+│   ├── api/                     # requete.js (client HTTP) · reservations.js · admin.js
+│   ├── utils/                   # dates.js · jetons.js (localStorage) · planning.js (découpage des journées)
+│   └── styles/                  # base.css · planning.css · admin.css
 ├── netlify/
 │   ├── lib/                     # Code partagé par les fonctions
 │   │   ├── regles.js            # Règles métier (fonctions pures, testées)
@@ -97,9 +109,10 @@ cp .env.example .env      # puis ouvre .env et choisis un mot de passe admin
 ## Lancement en local
 
 ```bash
-netlify dev
+npm run dev        # équivaut à : netlify dev
 ```
 
+`netlify dev` démarre Vite (rechargement à chaud du front) **et** les fonctions de l'API, le tout derrière une seule adresse.
 Ouvre ensuite <http://localhost:8888> (planning) et <http://localhost:8888/admin.html> (mairie, avec le mot de passe de ton fichier `.env`).
 
 En local, les réservations sont stockées dans le dossier `.netlify/`, sur ton ordinateur, et non en ligne. Supprime ce dossier pour repartir de zéro.
@@ -109,6 +122,15 @@ Pour lancer la fonction de nettoyage à la main :
 ```bash
 netlify functions:invoke nettoyage
 ```
+
+Pour vérifier la version de production en local :
+
+```bash
+npm run build      # construit le site dans dist/ (puis pré-génère le HTML des pages)
+netlify serve      # sert dist/ et les fonctions, comme en production
+```
+
+> Vite seul (`npx vite`) démarre bien le front, mais sans l'API `/api/*` : utilise `npm run dev` (`netlify dev`).
 
 ## Tests
 
@@ -151,8 +173,8 @@ npm test
 1. Crée un compte gratuit sur <https://app.netlify.com>. Le plus simple est de se connecter **avec GitHub**.
 2. Clique sur **Add new project → Import an existing project → GitHub**, autorise Netlify, puis choisis le dépôt.
 3. Les réglages sont lus dans `netlify.toml`, il n'y a rien à changer :
-   - *Build command* : vide
-   - *Publish directory* : `public`
+   - *Build command* : `npm run build`
+   - *Publish directory* : `dist`
    - *Functions directory* : `netlify/functions`
 4. Clique sur **Deploy**.
 
@@ -175,7 +197,7 @@ Tant que `ADMIN_PASSWORD` n'est pas définie, la page admin affiche « L'adminis
 ### 5. (Facultatif) Nom de domaine et aperçu de partage
 
 - **Domain management** permet de renommer le sous-domaine (par exemple `pingpong-saulnieres.netlify.app`) ou d'utiliser un domaine de la commune.
-- Pour que l'aperçu s'affiche partout (Facebook, WhatsApp…), remplace dans `public/index.html` la balise `og:image` par l'adresse complète, par exemple `https://pingpong-saulnieres.netlify.app/og-image.png`. Certains réseaux n'acceptent pas les chemins relatifs.
+- Pour que l'aperçu s'affiche partout (Facebook, WhatsApp…), remplace dans `index.html` la balise `og:image` par l'adresse complète, par exemple `https://pingpong-saulnieres.netlify.app/og-image.png`. Certains réseaux n'acceptent pas les chemins relatifs.
 
 Chaque `git push` sur `main` redéploie le site automatiquement.
 
@@ -251,17 +273,20 @@ Le second arrivant reçoit « Ce créneau vient d'être réservé par quelqu'un 
 
 **Prénoms.**
 - Le serveur retire le HTML et les caractères de contrôle, puis n'accepte que des lettres, espaces, tirets et apostrophes, sur 2 à 20 caractères.
-- À l'affichage, le texte est toujours inséré via `textContent`, jamais via `innerHTML`.
-- Une politique CSP stricte, définie dans `netlify.toml`, interdit les scripts en ligne et les ressources externes, à l'exception de Google Fonts.
+- À l'affichage, le texte est toujours inséré par React, qui l'échappe automatiquement (aucun `dangerouslySetInnerHTML`).
+- Une politique CSP stricte, définie dans `netlify.toml`, interdit les scripts en ligne et les ressources externes, à l'exception de Google Fonts. Le build Vite n'en a pas besoin ; en développement, le petit script de rechargement à chaud de React est servi comme fichier externe (voir `vite.config.js`), la CSP reste donc la même.
 
 **RGPD.** Seul le prénom est collecté, il est supprimé 7 jours après le créneau, et il n'y a ni cookie ni mesure d'audience. Le pied de page l'explique.
 
-**Performances.** Mesurées avec Lighthouse 13 en local :
+**Performances.** Mesurées avec Lighthouse 12 en local, sur le build de production servi compressé (gzip) :
 
 | Page | Performance | Accessibilité | Bonnes pratiques | SEO |
 |---|---|---|---|---|
-| Planning, mobile | 99 | 100 | 100 | 100 |
+| Planning, mobile | 93 à 99 selon les passages | 100 | 100 | 100 |
 | Planning, ordinateur | 100 | 100 | 100 | 100 |
+
+Sur mobile, le principal frein est la feuille de style Google Fonts (bloquante, environ 800 ms en 4G simulée).
+Le HTML est pré-généré au build : la page s'affiche avant le chargement de React, et le temps de blocage reste à 0 ms.
 
 La page admin obtient 100 / 100 / 100 sur les trois premiers critères. Son score SEO est volontairement bas, car elle est marquée `noindex`.
 
@@ -269,7 +294,7 @@ La page admin obtient 100 / 100 / 100 sur les trois premiers critères. Son scor
 
 ## Personnalisation
 
-- **Textes, nom de la commune** : `public/index.html` (en-tête, pied de page, balises de partage).
-- **Couleurs et polices** : variables CSS en haut de `public/css/base.css` (`--table`, `--balle`, `--fond`…), avec la version sombre juste en dessous.
-- **Règles** (horaires, durées, quota, horizon, conservation) : constantes en haut de `netlify/lib/regles.js`. Les constantes équivalentes côté navigateur sont dans `public/js/dates.js`.
+- **Textes, nom de la commune** : `src/components/planning/EnTete.jsx` et `PiedDePage.jsx` ; balises de partage dans `index.html`.
+- **Couleurs et polices** : variables CSS en haut de `src/styles/base.css` (`--table`, `--balle`, `--fond`…), avec la version sombre juste en dessous.
+- **Règles** (horaires, durées, quota, horizon, conservation) : constantes en haut de `netlify/lib/regles.js`. Les constantes équivalentes côté navigateur sont dans `src/utils/dates.js`.
 - **Image de partage** : `public/og-image.png` (1200×630).
