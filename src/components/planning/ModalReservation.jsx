@@ -4,6 +4,7 @@
  */
 import { useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import Recap from './Recap.jsx';
+import CodeAnnulation from './CodeAnnulation.jsx';
 import { useFenetre, ouvrirFenetre, fermerFenetre } from '../communs/fenetre.js';
 import { creerReservation } from '../../api/reservations.js';
 import { enregistrerJeton } from '../../utils/jetons.js';
@@ -136,7 +137,7 @@ export default function ModalReservation({ ref, lireDonnees, onReservee, onConfl
       const r = await creerReservation({ prenom, date, debut: minutesVersHhmm(debut), duree });
       enregistrerJeton(r.id, { jeton: r.jeton, date, debut: r.reservation.debut, duree });
       dernierPrenom.current = prenom;
-      setConfirmation(r.reservation);
+      setConfirmation({ ...r.reservation, jeton: r.jeton, code: r.code });
       setConfirmee(true);
       setRebond((n) => n + 1);
       onReservee();
@@ -217,7 +218,9 @@ export default function ModalReservation({ ref, lireDonnees, onReservee, onConfl
           {confirmation ? `C'est réservé, ${confirmation.prenom} !` : "C'est réservé !"}
         </h2>
         <Recap id="recap-confirmation" icone="coche" creneau={resaConfirmee} />
-        <p>Tu pourras annuler depuis ce navigateur si besoin. Bon match&nbsp;!</p>
+        <p>Tu pourras annuler depuis ce navigateur, ou depuis un autre appareil avec ce code ou ce lien&nbsp;:</p>
+        {confirmation?.code && <CodeAnnulation key={confirmation.id} reservation={confirmation} />}
+        <p>Bon match&nbsp;!</p>
         <button type="button" className="btn btn--table" id="confirmation-ok" ref={boutonOk}
                 onClick={() => fermerFenetre(fenetre.current)}>Super&nbsp;!</button>
       </div>

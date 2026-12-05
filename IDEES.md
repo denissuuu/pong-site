@@ -4,10 +4,6 @@ La migration vers React est une traduction 1:1 : rien de ce qui suit n'a été m
 
 ## Performance
 
-- **Polices hébergées sur le site** au lieu de Google Fonts. Sur mobile, la feuille Google Fonts bloque l'affichage
-  pendant environ 800 ms (4G simulée) : c'est ce qui limite le score Lighthouse mobile à environ 93, avant comme après
-  la migration. Héberger les fichiers `.woff2` dans `public/` (et précharger les deux graisses utilisées dans le titre)
-  ferait passer le score au-dessus de 95. Cela demande de modifier la CSP (`font-src 'self'`).
 - **Poids du JavaScript** : React représente environ 65 ko compressés, contre 13 ko pour tout l'ancien JavaScript.
   Le HTML étant pré-généré, l'affichage n'attend pas React (temps de blocage : 0 ms). Si le poids devenait un sujet,
   `preact/compat` réduirait ce poids d'environ 90 % sans changer le code des composants.

@@ -1,6 +1,9 @@
 /**
- * Pied de page (informations RGPD), recopié à l'identique.
+ * Pied de page : informations RGPD, signature, puis liens vers la page des mentions légales.
+ * La mention d'accessibilité doit figurer sur la page d'accueil : elle est rappelée ici.
  */
+import { MENTIONS } from '../../config/mentions.js';
+
 export default function PiedDePage() {
   return (
     <footer className="pied">
@@ -22,6 +25,11 @@ export default function PiedDePage() {
           <p>Un service de la commune, gratuit et ouvert à toutes et à tous. Bon match&nbsp;!</p>
         </div>
       </div>
+      <nav className="conteneur pied__liens" aria-label="Informations légales">
+        <a href="/mentions-legales.html">Mentions légales</a>
+        <a href="/mentions-legales.html#donnees">Données personnelles</a>
+        <a href="/mentions-legales.html#accessibilite">Accessibilité : {MENTIONS.accessibilite}</a>
+      </nav>
     </footer>
   );
 }

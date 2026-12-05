@@ -1,0 +1,17 @@
+/* ==========================================================================
+   Page « Mentions légales » (en-tête compact et cartes : voir admin.css)
+   ========================================================================== */
+
+/* position: relative pour passer au-dessus de l'en-tête (même chevauchement que l'espace mairie) */
+.mentions {
+  position: relative;
+  display: grid;
+  gap: 1.25rem;
+  margin-top: -2rem;
+}
+.mentions .carte { scroll-margin-top: 1rem; }
+.mentions .carte h2 { margin-bottom: 0.75rem; font-size: 1.3rem; }
+.mentions .carte p { max-width: 75ch; color: var(--encre-douce); }
+.mentions .carte p + p { margin-top: 0.6rem; }
+.mentions strong { color: var(--encre); font-weight: 600; }
+.mentions a { color: inherit; }

@@ -13,3 +13,11 @@ export const annulerReservation = (id, jeton) =>
   requete('DELETE', `/api/reservations/${encodeURIComponent(id)}`, {
     entetes: { 'X-Jeton-Annulation': jeton || '' },
   });
+
+/** Retrouve une réservation à venir grâce à son code court (POST : le code n'apparaît pas dans l'URL). */
+export const retrouverParCode = (code) => requete('POST', '/api/reservations/code', { corps: { code } });
+
+export const annulerAvecCode = (id, code) =>
+  requete('DELETE', `/api/reservations/${encodeURIComponent(id)}`, {
+    entetes: { 'X-Code-Annulation': code },
+  });

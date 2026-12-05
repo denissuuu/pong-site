@@ -11,10 +11,12 @@ import Planning from '../components/planning/Planning.jsx';
 import PiedDePage from '../components/planning/PiedDePage.jsx';
 import ModalReservation from '../components/planning/ModalReservation.jsx';
 import ModalAnnulation from '../components/planning/ModalAnnulation.jsx';
+import ModalCode from '../components/planning/ModalCode.jsx';
 import Annonces, { annoncer } from '../components/communs/Annonces.jsx';
 import { lireSemaine } from '../api/reservations.js';
-import { nettoyerJetons } from '../utils/jetons.js';
-import { ajouterJours } from '../utils/dates.js';
+import { nettoyerJetons, enregistrerJeton } from '../utils/jetons.js';
+import { ajouterJours, lundiDe, hhmmVersMinutes } from '../utils/dates.js';
+import { lireLienAnnulation, effacerLienAnnulation } from '../utils/lienAnnulation.js';
 import { decouperJour } from '../utils/planning.js';
 
 export default function Accueil() {
@@ -30,6 +32,7 @@ export default function Accueil() {
   const onglets = useRef(null);
   const fenetreResa = useRef(null);
   const fenetreAnnul = useRef(null);
+  const fenetreCode = useRef(null);
 
   // -------------------------------------------------------------------------
   // Rendu et chargement
@@ -54,6 +57,7 @@ export default function Accueil() {
         etat.jourActif = dates.includes(donnees.maintenant.date) ? donnees.maintenant.date : dates[Math.max(decalage, 0)];
       }
       rendre(direction);
+      return donnees;
     } catch (e) {
       if (!silencieux) annoncer(e.message, 'erreur');
       if (!etat.donnees) setErreurChargement(e.message);
@@ -111,15 +115,50 @@ export default function Accueil() {
 
   const rechargerSilencieux = () => charger(etat.donnees.semaine, { silencieux: true });
 
+  /**
+   * Ouverture d'un lien d'annulation (#annuler=<id>.<jeton>) reçu après une réservation :
+   * la réservation est enregistrée sur cet appareil (elle y apparaît comme « Ta réservation »)
+   * et la fenêtre d'annulation s'ouvre.
+   */
+  async function ouvrirLienAnnulation({ id, jeton }) {
+    effacerLienAnnulation(); // le secret ne reste pas dans la barre d'adresse
+    const date = id.slice(2, 12);
+    etat.jourActif = date;
+    const donnees = await charger(lundiDe(date));
+    if (!donnees) return; // erreur de chargement : déjà annoncée
+
+    const r = donnees.jours.flatMap((j) => j.reservations).find((x) => x.id === id);
+    const { maintenant } = donnees;
+    const terminee = r && (r.date < maintenant.date ||
+      (r.date === maintenant.date && hhmmVersMinutes(r.debut) + r.duree <= hhmmVersMinutes(maintenant.heure)));
+    if (!r || terminee) {
+      annoncer("Ce lien ne sert plus : la réservation est passée ou a déjà été annulée.", 'erreur');
+      return;
+    }
+    enregistrerJeton(id, { jeton, date: r.date, debut: r.debut, duree: r.duree });
+    rendre();
+    fenetreAnnul.current.ouvrir(r);
+  }
+
   // -------------------------------------------------------------------------
   // Initialisation et rafraîchissement automatique
   // -------------------------------------------------------------------------
   useEffect(() => {
-    charger();
+    const lien = lireLienAnnulation();
+    if (lien) ouvrirLienAnnulation(lien);
+    else charger();
+
+    // Lien d'annulation collé dans la barre d'adresse alors que la page est déjà ouverte
+    const surHash = () => {
+      const l = lireLienAnnulation();
+      if (l) ouvrirLienAnnulation(l);
+    };
+    window.addEventListener('hashchange', surHash);
 
     // Toutes les minutes quand la page est visible, et au retour sur l'onglet
     // (les créneaux passés se grisent, les nouvelles réservations apparaissent).
-    const fenetreOuverte = () => fenetreResa.current.estOuverte() || fenetreAnnul.current.estOuverte();
+    const fenetreOuverte = () =>
+      fenetreResa.current.estOuverte() || fenetreAnnul.current.estOuverte() || fenetreCode.current.estOuverte();
     const minuterie = setInterval(() => {
       if (document.visibilityState === 'visible' && !fenetreOuverte() && etat.donnees) {
         charger(etat.donnees.semaine, { silencieux: true });
@@ -140,6 +179,7 @@ export default function Accueil() {
     return () => {
       clearInterval(minuterie);
       document.removeEventListener('visibilitychange', surVisibilite);
+      window.removeEventListener('hashchange', surHash);
       requeteMedia.removeEventListener('change', surLargeur);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -191,7 +231,10 @@ export default function Accueil() {
 
         <p className="note-appareil">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg>
-          Réservé depuis un autre appareil&nbsp;? Contacte la mairie pour annuler.
+          <span>
+            Réservé depuis un autre appareil&nbsp;? Ouvre ton lien d'annulation
+            ou <button type="button" className="lien-bouton" onClick={() => fenetreCode.current.ouvrir()}>saisis ton code</button>.
+          </span>
         </p>
       </main>
 
@@ -206,6 +249,7 @@ export default function Accueil() {
         onConflit={rechargerSilencieux}
       />
       <ModalAnnulation ref={fenetreAnnul} onTerminee={rechargerSilencieux} />
+      <ModalCode ref={fenetreCode} onTerminee={rechargerSilencieux} />
 
       {/* Messages (lus par les lecteurs d'écran) */}
       <Annonces ariaAtomic="false" />

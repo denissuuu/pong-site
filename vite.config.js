@@ -30,7 +30,7 @@ function preambuleExterne() {
   };
 }
 
-// Deux points d'entrée, comme avant la migration : le planning public (/) et l'espace mairie (/admin.html).
+// Points d'entrée : le planning public (/), l'espace mairie (/admin.html) et les mentions légales.
 export default defineConfig({
   plugins: [react(), preambuleExterne()],
   build: {
@@ -42,6 +42,7 @@ export default defineConfig({
       input: {
         index: resolve(import.meta.dirname, 'index.html'),
         admin: resolve(import.meta.dirname, 'admin.html'),
+        mentions: resolve(import.meta.dirname, 'mentions-legales.html'),
       },
     },
   },

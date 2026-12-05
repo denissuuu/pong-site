@@ -10,6 +10,11 @@ import {
   verifierAdmin,
   genererId,
   dateDepuisId,
+  empreinteIp,
+  genererCodeCourt,
+  normaliserCodeCourt,
+  hacherCodeCourt,
+  verifierCodeCourt,
 } from '../netlify/lib/securite.js';
 import { modifierJour } from '../netlify/lib/stockage.js';
 import { validerReservation, ErreurMetier } from '../netlify/lib/regles.js';
@@ -125,5 +130,65 @@ describe('Concurrence : deux réservations simultanées du même créneau', () =
     );
     await Promise.all([reserver(store, 'Léa'), autre]);
     assert.equal(store.lire('2026-11-23').reservations.length, 2);
+  });
+});
+
+describe("Empreinte d'IP (anti-abus)", () => {
+  const SEL = 'sel-de-test';
+
+  test("ne contient pas l'IP et reste stable dans la journée", () => {
+    const e = empreinteIp('203.0.113.7', '2026-12-06', SEL);
+    assert.equal(e.length, 24);
+    assert.ok(!e.includes('203'));
+    assert.equal(e, empreinteIp('203.0.113.7', '2026-12-06', SEL));
+  });
+
+  test('change chaque jour (pas de suivi d\'un jour à l\'autre)', () => {
+    assert.notEqual(empreinteIp('203.0.113.7', '2026-12-06', SEL), empreinteIp('203.0.113.7', '2026-12-07', SEL));
+  });
+
+  test('dépend du sel secret : impossible à recalculer sans lui', () => {
+    assert.notEqual(empreinteIp('203.0.113.7', '2026-12-06', SEL), empreinteIp('203.0.113.7', '2026-12-06', 'autre-sel'));
+  });
+
+  test('deux IP différentes donnent deux empreintes différentes', () => {
+    assert.notEqual(empreinteIp('203.0.113.7', '2026-12-06', SEL), empreinteIp('203.0.113.8', '2026-12-06', SEL));
+  });
+});
+
+describe("Code d'annulation court", () => {
+  test('8 caractères, sans caractères ambigus (0, O, 1, I, L)', () => {
+    for (let i = 0; i < 200; i++) {
+      const code = genererCodeCourt();
+      assert.match(code, /^[A-HJKMNP-Z2-9]{8}$/);
+    }
+  });
+
+  test('deux codes tirés de suite sont différents', () => {
+    const codes = new Set(Array.from({ length: 1000 }, genererCodeCourt));
+    assert.equal(codes.size, 1000);
+  });
+
+  test('saisie tolérante : minuscules, tiret, espaces', () => {
+    assert.equal(normaliserCodeCourt('k7fm-3qxa'), 'K7FM3QXA');
+    assert.equal(normaliserCodeCourt(' K7FM 3QXA '), 'K7FM3QXA');
+  });
+
+  test('saisies invalides refusées', () => {
+    for (const s of ['', 'K7FM3QX', 'K7FM3QXAB', 'K7FM-3QX0', 'K7FM-3QXI', null, 42, 'x'.repeat(100)]) {
+      assert.equal(normaliserCodeCourt(s), null, String(s));
+    }
+  });
+
+  test('vérification : bon code accepté (même mal formaté), mauvais code refusé', () => {
+    const hash = hacherCodeCourt('K7FM3QXA');
+    assert.ok(verifierCodeCourt('k7fm-3qxa', hash));
+    assert.ok(!verifierCodeCourt('K7FM3QXB', hash));
+    assert.ok(!verifierCodeCourt('K7FM3QXA', 'pas-un-hash'));
+    assert.ok(!verifierCodeCourt(undefined, hash));
+  });
+
+  test('le hash du code ne contient pas le code', () => {
+    assert.ok(!hacherCodeCourt('K7FM3QXA').includes('K7FM3QXA'));
   });
 });

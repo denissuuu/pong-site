@@ -534,6 +534,17 @@ h1, h2, h3 {
 }
 .pied__signature svg { width: 1.75rem; height: 1.75rem; }
 
+/* Liens vers la page des mentions légales, sous le pied de page */
+.pied__liens {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  margin-top: 1.75rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--bordure);
+  font-size: 0.85rem;
+}
+
 /* ==========================================================================
    Mouvement réduit : on coupe animations et transitions
    ========================================================================== */
